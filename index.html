@@ -1,3 +1,557 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>唐代鎏金银香囊</title><style>*{box-sizing:border-box}body{margin:0;background:#17191d;color:#e9d8b4;font:16px system-ui}main{max-width:850px;margin:auto;padding:18px}h1{font-size:24px}canvas{width:100%;height:min(65vh,540px);background:radial-gradient(#34343a,#101114);border-radius:16px;touch-action:none}button{background:#303139;color:inherit;border:1px solid #796746;border-radius:8px;padding:12px;margin:4px;cursor:pointer}button.active{background:#796746}label{display:flex;gap:12px;align-items:center;margin:12px}input{flex:1}p{color:#bcb5a6;font-size:14px}</style><main><h1>唐代 · 鎏金镂空银香囊</h1><canvas></canvas><p>拖动旋转 · 滑块缩放 · 自动翻滚观察持平结构</p><div id="m"><button data-m="0" class="active">完整香囊</button><button data-m="1">打开囊盖</button><button data-m="2">内部透视</button><button data-m="3">结构拆解</button></div><button id="spin">自动翻滚</button><button id="lock">重力持平：开</button><button id="reset">复位</button><label>缩放<input id="zoom" type="range" min="50" max="150" value="100"></label><label>横向<input id="yaw" type="range" min="-180" max="180" value="25"></label><label>纵向<input id="pitch" type="range" min="-180" max="180" value="15"></label><p>金色：镂空球壳、内持平环与香盂；银色：外持平环。纹饰及零件比例为示意复原，持平采用理想重力约束，并非文物扫描或动力学仿真。</p></main><script>
-const c=document.querySelector('canvas'),g=c.getContext('2d'),$=id=>document.getElementById(id),P=Math.PI,T=2*P;let yaw=.436,pitch=.262,zoom=1,mode=0,spin=false,lock=true,drag=null,raf=0;const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));function rx(v,a){return[v[0],v[1]*Math.cos(a)-v[2]*Math.sin(a),v[1]*Math.sin(a)+v[2]*Math.cos(a)]}function ry(v,a){return[v[0]*Math.cos(a)+v[2]*Math.sin(a),v[1],-v[0]*Math.sin(a)+v[2]*Math.cos(a)]}const rot=v=>rx(ry(v,yaw),pitch),sph=(a,b,R=1)=>[R*Math.sin(a)*Math.cos(b),R*Math.cos(a),R*Math.sin(a)*Math.sin(b)];let shapes=[];function path(p,col,w,fn=v=>v){shapes.push({p:p.map(fn),col,w})}function curve(fn,col,w,transform,n=100){path(Array.from({length:n+1},(_,i)=>fn(T*i/n)),col,w,transform)}function ring(R,u,v,col,w,center=[0,0,0]){curve(t=>add(center,add(mul(u,R*Math.cos(t)),mul(v,R*Math.sin(t)))),col,w)}function shell(upper){const fn=v=>{if(upper&&mode===1){let q=add(v,[1,0,0]),a=-1.65;v=add([q[0]*Math.cos(a)-q[1]*Math.sin(a),q[0]*Math.sin(a)+q[1]*Math.cos(a),q[2]],[-1,0,0])}if(mode===3)v=add(v,[0,upper?1.15:-.8,0]);return rot(v)};let col=mode===2?'#b99a5740':'#b99a57',gold=mode===2?'#e0b85e40':'#e0b85e';for(let j=0;j<3;j++){let a=upper?.28+j*.43:P-.28-j*.43;curve(t=>sph(a+.045*Math.sin(10*t),t),col,2.2,fn)}for(let k=0;k<10;k++){let b=T*k/10;path(Array.from({length:61},(_,i)=>{let a=.09+(P/2-.09)*i/60;if(!upper)a=P-a;return sph(a,b+.085*Math.sin(a*8))}),col,2.2,fn);for(let j=0;j<3;j++){let a=upper?.36+j*.39:P-.36-j*.39;for(let side of [-1,1])curve(t=>sph(a+.15*Math.cos(t),b+side*(.13+.11*Math.sin(t)+.06*Math.cos(t))),col,1.8,fn,32)}}for(let k=0;k<5;k++){let b=T*k/5+.3,a=upper?.92:P-.92;curve(t=>{let d=.16+.045*Math.cos(6*t);return sph(a+d*Math.cos(t),b+d*Math.sin(t)/Math.sin(a),1.015)},gold,3.4,fn);for(let side of [-1,1])curve(t=>sph(a+.105*Math.sin(t),b+side*.09+.07*Math.cos(t),1.023),col,2.4,fn)}for(let a of [P/2,P/2+(upper?-.035:.035)])curve(t=>sph(a,t),col,4,fn);if(upper)for(let j=0;j<4;j++)curve(t=>[j%2?.075*Math.cos(t):0,1.1+j*.13+.1*Math.sin(t),j%2?0:.075*Math.cos(t)],gold,4,fn,40)}
-function draw(){let W=c.clientWidth,H=c.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!W)return;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);let S=Math.min(W/3.2,H/(mode===3?5.6:3.5))*zoom;function proj(v){let f=5/(5-v[2]);return[W/2+v[0]*S*f,H*.55-v[1]*S*f]}shapes=[];shell(false);shell(true);let a=rot([1,0,0]),up=lock?[0,1,0]:rot([0,1,0]),b=norm(cross(up,a));if(Math.hypot(...b)<.01)b=norm(cross([0,0,1],a));let e=norm(cross(b,up)),s=mode===3?[0,-.15,0]:[0,0,0],s2=mode===3?[0,.4,0]:[0,0,0],s3=mode===3?[0,.95,0]:[0,0,0];ring(.82,a,b,'#b8c0c7',6,s);ring(.65,b,e,'#d9b66e',6,s2);for(let k of [-1,1]){path([add(mul(a,.8*k),s),add(mul(a,.99*k),s)],'#e0c58e',7);path([add(mul(b,.64*k),s2),add(mul(b,.82*k),s)],'#d1d4d4',6);path([add(mul(e,.43*k),s3),add(mul(e,.65*k),s2)],'#e6c17a',6)}let v=norm(cross(up,e));for(let j=0;j<=18;j++){let t=P/2*j/18;ring(.43*Math.sin(t),e,v,j===18?'#f0cc83':'#b68a42',6,add(s3,mul(up,-.36*Math.cos(t))))}ring(.43,e,v,'#e6c47c',5,s3);let seg=[];for(let sh of shapes)for(let i=1;i<sh.p.length;i++)seg.push({a:sh.p[i-1],b:sh.p[i],z:(sh.p[i-1][2]+sh.p[i][2])/2,col:sh.col,w:sh.w});seg.sort((a,b)=>a.z-b.z);g.lineCap='round';for(let s of seg){g.beginPath();g.moveTo(...proj(s.a));g.lineTo(...proj(s.b));g.strokeStyle=s.col;g.lineWidth=s.w*S/105*(.85+.15*(s.z+1));g.stroke();if(s.w>=3&&s.col.length===7){g.strokeStyle='#fff0c33a';g.lineWidth=Math.max(.5,g.lineWidth*.25);g.stroke()}}}function stop(){spin=false;cancelAnimationFrame(raf);$('spin').textContent='自动翻滚'}function loop(){if(!spin)return;yaw+=.012;pitch+=.009;draw();raf=requestAnimationFrame(loop)}c.addEventListener('pointerdown',e=>{stop();drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.009;pitch+=(e.clientY-drag[1])*.009;drag=[e.clientX,e.clientY];draw()});for(let n of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,()=>drag=null);document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=+b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('active',x===b));draw()});$('spin').onclick=()=>{if(spin)stop();else{spin=true;$('spin').textContent='停止翻滚';loop()}};$('lock').onclick=()=>{lock=!lock;$('lock').textContent='重力持平：'+(lock?'开':'关');draw()};for(let [id,fn] of [['zoom',v=>zoom=v/100],['yaw',v=>yaw=v*P/180],['pitch',v=>pitch=v*P/180]])$(id).oninput=e=>{stop();fn(+e.target.value);draw()};$('reset').onclick=()=>{stop();yaw=.436;pitch=.262;zoom=1;lock=true;$('zoom').value=100;$('yaw').value=25;$('pitch').value=15;$('lock').textContent='重力持平：开';document.querySelector('[data-m="0"]').click()};new ResizeObserver(draw).observe(c);draw();</script></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161513">
+<title>唐代镂空银香囊 · 万向环演示</title>
+<style>
+  :root{color-scheme:dark;--paper:#161513;--panel:#1e1c19;--line:#39342b;--text:#f4ecdf;--muted:#b9ae9d;--gold:#e1bf84}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--text);font:15px/1.55 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  main{max-width:1440px;margin:auto;padding:35px clamp(18px,4vw,60px) 26px}
+  header{margin-bottom:24px;border-bottom:1px solid var(--line);padding-bottom:19px}
+  h1{font:500 clamp(29px,4.5vw,49px)/1.16 "Songti SC","SimSun",Georgia,serif;letter-spacing:.035em;margin:0 0 9px}
+  header p,p{margin:0;color:var(--muted)}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 258px;gap:16px}
+  .stage{position:relative;overflow:hidden;min-width:0;border:1px solid var(--line);border-radius:14px;
+    background:radial-gradient(ellipse at 48% 41%,#3e3629 0%,#27231d 49%,#181715 84%)}
+  canvas{display:block;width:100%;height:clamp(450px,66vh,760px);outline-offset:-4px;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .angle,.hint{position:absolute;z-index:1;pointer-events:none;color:#eadbc3;font-size:13px}
+  .angle{top:15px;left:16px;background:#181613dc;border:1px solid #6e5b43;border-radius:5px;padding:5px 9px}
+  .hint{bottom:14px;left:0;right:0;text-align:center;text-shadow:0 1px 8px #000}
+  .mobile-hint{display:none}
+  aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px}
+  h2{font-size:14px;font-weight:650;margin:0 0 10px}
+  .controls{display:grid;gap:7px}
+  button{font:inherit;color:inherit;background:#27241f;border:1px solid #4b4235;min-height:38px;border-radius:7px;cursor:pointer;padding:5px 10px;text-align:left}
+  button:hover{border-color:#b48e5c}
+  button[aria-pressed="true"]{background:#4a3925;border-color:#ad8753;color:#ffebc6}
+  button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #efc979}
+  .zoom{margin-top:15px;display:grid;grid-template-columns:1fr auto;gap:3px 10px;color:var(--muted);font-size:14px}
+  input[type="range"]{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--gold)}
+  .reset{margin-top:11px;width:100%;text-align:center}
+  .legend{display:grid;gap:7px;margin:14px 0 0;padding:13px 0 0;border-top:1px solid var(--line);list-style:none;color:var(--muted);font-size:13px}
+  .legend strong{color:var(--text);font-weight:550}
+  .swatch{display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--metal)}
+  .fail{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:#181715}
+  .fail[hidden]{display:none}
+  @media(max-width:760px){
+    main{padding:18px 12px}header{margin-bottom:12px;padding-bottom:12px}
+    .layout{grid-template-columns:1fr;gap:10px}canvas{height:clamp(315px,54vh,500px)}
+    aside{padding:13px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .legend{grid-template-columns:1fr 1fr}.mobile-hint{display:inline}.desktop-hint{display:none}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>唐代镂空银香囊</h1>
+    <p>翻转球壳，观察两层万向环如何让香盂保持碗口朝上。</p>
+  </header>
+  <div class="layout">
+    <section class="stage" aria-label="香囊三维演示">
+      <span class="angle">固定俯视 45°</span>
+      <canvas id="model" tabindex="0" aria-label="拖动或按方向键翻转球壳，滚轮缩放">交互模型需要支持 WebGL 的浏览器。</canvas>
+      <p class="hint"><span class="desktop-hint">拖动或按方向键翻转外壳 · 滚轮缩放</span><span class="mobile-hint">单指翻转外壳 · 双指缩放</span></p>
+      <p id="fail" class="fail" hidden></p>
+    </section>
+    <aside aria-label="模型控制与部件">
+      <h2>模型控制</h2>
+      <div class="controls">
+        <button id="auto" aria-pressed="false">自动翻滚</button>
+        <button id="ghost" aria-pressed="true">内部透视</button>
+        <button id="lid" aria-pressed="false">开启囊盖</button>
+        <button id="explode" aria-pressed="false">结构拆解</button>
+        <button id="level" aria-pressed="true">重力持平</button>
+      </div>
+      <div class="zoom">
+        <label for="zoom">缩放</label><output id="zoomValue" for="zoom">100%</output>
+        <input id="zoom" type="range" min="65" max="180" value="100">
+      </div>
+      <button class="reset" id="reset">恢复初始状态</button>
+      <ul class="legend">
+        <li><span class="swatch" style="--metal:#c7b79b"></span><strong>球壳</strong> · 固定第一对销轴</li>
+        <li><span class="swatch" style="--metal:#deaf67"></span><strong>外环</strong> · 铰接球壳</li>
+        <li><span class="swatch" style="--metal:#acced3"></span><strong>内环</strong> · 铰接外环</li>
+        <li><span class="swatch" style="--metal:#d68964"></span><strong>香盂</strong> · 铰接内环</li>
+      </ul>
+    </aside>
+  </div>
+</main>
+<script>
+'use strict';
+const TAU = 2 * Math.PI;
+const X = [1,0,0], UP = [0,1,0], Z = [0,0,1], ORIGIN = [0,0,0];
+const add = (a,b) => a.map((v,i) => v+b[i]);
+const scale = (a,s) => a.map(v => v*s);
+const sub = (a,b) => add(a,scale(b,-1));
+const dot = (a,b) => a.reduce((sum,v,i) => sum+v*b[i],0);
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const length = a => Math.hypot(...a);
+const unit = a => scale(a,1/length(a));
+const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
+const apply = (m,v) => add(add(scale(m[0],v[0]),scale(m[1],v[1])),scale(m[2],v[2]));
+const multiply = (a,b) => b.map(v => apply(a,v));
+const axisRotation = (axis,t) => [X,UP,Z].map(v => add(add(scale(v,Math.cos(t)),
+  scale(cross(axis,v),Math.sin(t))),scale(axis,dot(axis,v)*(1-Math.cos(t)))));
+const azimuth = .63;
+const eye = scale([Math.sin(azimuth),1,Math.cos(azimuth)],Math.SQRT1_2);
+const right = unit(cross(UP,eye));
+const screenUp = cross(eye,right);
+const neutralShell = multiply(axisRotation(UP,.20),axisRotation(Z,-.24));
+
+// Parent and child share the same world axis at each opposed pair of pins.
+// The first hinge has one spare degree of freedom. Carry its previous orientation
+// forward and steer the second hinge away from vertical before solving the third.
+function hinges(shell,previous,level) {
+  const a = shell[0];
+  if (!level) return {outer:shell,inner:[shell[2],shell[1],scale(a,-1)],bowl:[shell[2],shell[1],scale(a,-1)]};
+  const transported = sub(previous,scale(a,dot(a,previous)));
+  let b = length(transported) > 1e-8 ? unit(transported) : shell[2];
+  const tilt = Math.abs(b[1]);
+  if (tilt > .42) {
+    const horizontal = unit(cross(a,UP));
+    const steep = cross(horizontal,a);
+    const nearest = scale(horizontal,dot(b,horizontal) < 0 ? -1 : 1);
+    const angle = Math.atan2(dot(b,steep),dot(b,nearest));
+    const relief = length(sub(b,previous))*3*clamp((tilt-.42)/.32,0,1);
+    const bound = Math.asin(Math.min(1,.86/steep[1]));
+    const pitch = Math.sign(angle)*Math.min(bound,Math.max(0,Math.abs(angle)-relief));
+    b = add(scale(nearest,Math.cos(pitch)),scale(steep,Math.sin(pitch)));
+  }
+  const c = unit(cross(b,UP));
+  return {
+    outer:[a,cross(b,a),b],
+    inner:[b,cross(c,b),c],
+    bowl:[cross(UP,c),UP,c]
+  };
+}
+
+const canvas = document.getElementById('model');
+const fail = document.getElementById('fail');
+const byId = id => document.getElementById(id);
+const gl = canvas.getContext('webgl',{alpha:true,antialias:true});
+
+function start() {
+  const vertex = `
+    attribute vec3 point, normal, metal;
+    uniform mat3 rotation;
+    uniform vec3 offset, right, screenUp;
+    uniform mediump vec3 eye;
+    uniform vec2 span;
+    varying mediump vec3 n, color;
+    void main() {
+      vec3 world = rotation*point+offset;
+      n = rotation*normal;
+      color = metal;
+      gl_Position = vec4(dot(world,right)/span.x,dot(world,screenUp)/span.y,-dot(world,eye)/12.0,1.0);
+    }`;
+  const fragment = `
+    precision mediump float;
+    varying vec3 n, color;
+    uniform vec3 eye;
+    uniform float opacity;
+    void main() {
+      vec3 normal = normalize(n);
+      vec3 key = normalize(vec3(-.45,.82,.42));
+      vec3 fill = normalize(vec3(.47,.12,-.83));
+      vec3 halfKey = normalize(key+eye);
+      vec3 halfFill = normalize(fill+eye);
+      float diffuse = max(dot(normal,key),0.0)*.60 + max(dot(normal,fill),0.0)*.28;
+      float specular = pow(max(dot(normal,halfKey),0.0),23.0)*.64 + pow(max(dot(normal,halfFill),0.0),15.0)*.24;
+      float edge = pow(1.0-abs(dot(normal,eye)),2.5)*.16;
+      vec3 lit = color*(.43+diffuse+edge)+specular*vec3(1.0,.91,.79);
+      gl_FragColor = vec4(lit,opacity);
+    }`;
+  const program = gl.createProgram();
+  for (const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const uniforms = Object.fromEntries(['rotation','offset','right','screenUp','eye','span','opacity']
+    .map(name => [name,gl.getUniformLocation(program,name)]));
+  const attributes = ['point','normal','metal'].map(name => gl.getAttribLocation(program,name));
+  attributes.forEach(location => gl.enableVertexAttribArray(location));
+  gl.uniform3fv(uniforms.right,right);
+  gl.uniform3fv(uniforms.screenUp,screenUp);
+  gl.uniform3fv(uniforms.eye,eye);
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+
+  const parts = makeModel(gl);
+  const buttons = Object.fromEntries(['auto','ghost','lid','explode','level'].map(name => [name,byId(name)]));
+  const defaults = {auto:false,ghost:true,lid:false,explode:false,level:true,zoom:100};
+  const state = {...defaults};
+  let shell = neutralShell;
+  let pose = hinges(shell,Z,true);
+  let lid = 0, spread = 0, elapsed = 0, lastTime = 0;
+  let pending = 0;
+  const zoom = byId('zoom');
+
+  function draw(part,orientation,position,opacity=1) {
+    gl.bindBuffer(gl.ARRAY_BUFFER,part.buffer);
+    attributes.forEach((loc,i) => gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,12*i));
+    gl.uniformMatrix3fv(uniforms.rotation,false,orientation.flat());
+    gl.uniform3fv(uniforms.offset,position);
+    gl.uniform1f(uniforms.opacity,opacity);
+    gl.drawArrays(gl.TRIANGLES,0,part.count);
+  }
+
+  function render() {
+    const dpr = Math.min(2,devicePixelRatio);
+    const width = Math.round(canvas.clientWidth*dpr);
+    const height = Math.round(canvas.clientHeight*dpr);
+    if (!width || !height) return;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const aspect = width/height;
+    const layout = clamp((aspect-.80)/.65,0,1);
+    const horizontal = .34+.68*layout;
+    const vertical = .98-.44*layout;
+    const separation = add(scale(screenUp,vertical),scale(right,horizontal));
+    const at = amount => scale(separation,spread*amount);
+    const base = at(-3.60);
+    const top = at(3.60);
+    const pivot = [0,0,-2.055];
+    const opening = axisRotation(X,-1.85*lid);
+    const cover = multiply(shell,opening);
+    const hingeOffset = sub(pivot,apply(opening,pivot));
+    const coverPos = add(top,apply(shell,hingeOffset));
+    // Enclose the lid across all shell rotations while holding the projection
+    // steady during drag and automatic roll.
+    const lidReach = length(hingeOffset);
+    const halfHeight = Math.max(2.77,2.60+3.60*spread*vertical+lidReach,
+      (2.46+3.60*spread*horizontal+lidReach)/aspect)*100/state.zoom;
+    gl.viewport(0,0,width,height);
+    gl.uniform2f(uniforms.span,aspect*halfHeight,halfHeight);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    draw(parts.outer,pose.outer,at(-1.85));
+    draw(parts.inner,pose.inner,at(-.19));
+    draw(parts.bowl,pose.bowl,at(1.40));
+
+    if (state.ghost) {
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      // The same opaque mesh supplies real openings in both display modes.
+      // Back faces are culled during blending so each metal strand has a single visible skin.
+      gl.enable(gl.CULL_FACE);
+      draw(parts.bottom,shell,base,.24);
+      draw(parts.top,cover,coverPos,.18);
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    } else {
+      draw(parts.bottom,shell,base);
+      draw(parts.top,cover,coverPos);
+    }
+  }
+
+  function rotate(dx,dy) {
+    const horizontal = axisRotation(screenUp,dx);
+    const vertical = axisRotation(right,dy);
+    shell = multiply(multiply(horizontal,vertical),shell);
+    // Rebuild a right-handed frame to keep long-running rotations orthonormal.
+    const a = unit(shell[0]);
+    const c = unit(cross(a,shell[1]));
+    shell = [a,cross(c,a),c];
+    pose = hinges(shell,pose.outer[2],state.level);
+  }
+
+  function frame(time) {
+    pending = 0;
+    const dt = lastTime ? Math.min(.045,(time-lastTime)/1000) : 0;
+    lastTime = time;
+    if (state.auto) {
+      elapsed += dt;
+      rotate(dt*(.54+.35*Math.sin(1.12*elapsed)),dt*(.91+.28*Math.cos(.82*elapsed)));
+    }
+    const lidTarget = Number(state.lid);
+    const spreadTarget = Number(state.explode);
+    lid = approach(lid,lidTarget,dt);
+    spread = approach(spread,spreadTarget,dt);
+    render();
+    if (state.auto || lid !== lidTarget || spread !== spreadTarget) invalidate();
+    else lastTime = 0;
+  }
+
+  function approach(value,target,dt) {
+    return Math.abs(target-value) < .004 ? target : target+(value-target)*Math.exp(-10*dt);
+  }
+
+  function invalidate() {
+    if (!pending) pending = requestAnimationFrame(frame);
+  }
+
+  function refreshControls() {
+    Object.entries(buttons).forEach(([name,button]) => button.setAttribute('aria-pressed',state[name]));
+    buttons.auto.textContent = state.auto ? '暂停翻滚' : '自动翻滚';
+    buttons.lid.textContent = state.lid ? '合上囊盖' : '开启囊盖';
+    zoom.value = state.zoom;
+    byId('zoomValue').value = state.zoom+'%';
+    invalidate();
+  }
+
+  function setZoom(value) {
+    state.zoom = clamp(Math.round(value),Number(zoom.min),Number(zoom.max));
+    refreshControls();
+  }
+
+  for (const [name,button] of Object.entries(buttons)) {
+    button.addEventListener('click',() => {
+      state[name] = !state[name];
+      if (name === 'level') pose = hinges(shell,pose.outer[2],state.level);
+      refreshControls();
+    });
+  }
+  zoom.addEventListener('input',() => setZoom(Number(zoom.value)));
+  byId('reset').addEventListener('click',() => {
+    Object.assign(state,defaults);
+    shell = neutralShell;
+    pose = hinges(shell,Z,true);
+    elapsed = 0;
+    refreshControls();
+  });
+
+  const pointers = new Map();
+  const point = event => [event.clientX,event.clientY];
+  const pinch = () => length(sub(...pointers.values()));
+  canvas.addEventListener('pointerdown',event => {
+    if (event.button !== 0 || pointers.size >= 2) return;
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId,point(event));
+    state.auto = false;
+    refreshControls();
+  });
+  window.addEventListener('pointermove',event => {
+    if (!pointers.has(event.pointerId)) return;
+    const old = pointers.get(event.pointerId);
+    const previousGap = pointers.size === 2 ? pinch() : 0;
+    pointers.set(event.pointerId,point(event));
+    if (pointers.size === 2) {
+      setZoom(state.zoom+(pinch()-previousGap)*.65);
+    } else {
+      const [dx,dy] = sub(point(event),old);
+      const factor = TAU/Math.max(300,canvas.clientHeight*1.3);
+      // Subdivide large pointer events to preserve continuity at the free hinge.
+      const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy)*factor/.13));
+      for (let i=0;i<steps;i++) rotate(dx*factor/steps,dy*factor/steps);
+      invalidate();
+    }
+  });
+  for (const name of ['pointerup','pointercancel']) {
+    window.addEventListener(name,event => pointers.delete(event.pointerId));
+  }
+  window.addEventListener('blur',() => pointers.clear());
+  canvas.addEventListener('wheel',event => {
+    event.preventDefault();
+    const pixels = event.deltaY*[1,16,canvas.clientHeight][event.deltaMode];
+    setZoom(state.zoom*Math.exp(-pixels*.0014));
+  },{passive:false});
+  canvas.addEventListener('keydown',event => {
+    const keys = {ArrowLeft:[-.14,0],ArrowRight:[.14,0],ArrowUp:[0,-.14],ArrowDown:[0,.14]};
+    if (!(event.key in keys) && !['+','-','='].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key in keys) {
+      state.auto = false;
+      rotate(...keys[event.key]);
+      refreshControls();
+    } else setZoom(state.zoom+(event.key === '-' ? -10 : 10));
+  });
+  new ResizeObserver(invalidate).observe(canvas);
+  refreshControls();
+}
+
+function makeModel(gl) {
+  const silver = [.63,.57,.47], gilded = [.72,.46,.20], pale = [.85,.64,.37];
+  const bronze = [.68,.34,.22], innerSilver = [.43,.61,.64], pinGold = [.82,.59,.30];
+  const exterior = new Mesh();
+  const lid = new Mesh();
+  const outer = new Mesh();
+  const inner = new Mesh();
+  const bowl = new Mesh();
+  const radius = 2.055;
+  const spherePoint = (latitude,longitude,r=radius) => [
+    r*Math.cos(latitude)*Math.cos(longitude),r*Math.sin(latitude),r*Math.cos(latitude)*Math.sin(longitude)
+  ];
+  const sample = (count,fn) => Array.from({length:count+1},(_,i) => fn(i/count));
+
+  for (const [mesh,sign] of [[exterior,-1],[lid,1]]) {
+    const bands = [.02,.34,.68,1.02,1.33];
+    const flowerCounts = [12,10,7,4];
+    const latheRim = [.0,.038,.075];
+    for (const [i,h] of latheRim.entries()) {
+      mesh.tube(sample(120,t => [2.055*Math.cos(TAU*t),sign*h,2.055*Math.sin(TAU*t)]),
+        i === 0 ? .038 : .020,i === 0 ? pale : gilded,9);
+    }
+    for (const [index,latitude] of bands.entries()) {
+      mesh.tube(sample(108,t => spherePoint(sign*latitude,TAU*t)),.021,index%2 ? silver : gilded);
+    }
+    for (const [i,count] of flowerCounts.entries()) {
+      const low = bands[i], high = bands[i+1], middle = (low+high)/2;
+      const step = TAU/count;
+      for (let j=0;j<count;j++) {
+        const center = step*(j+(i%2)*.5);
+        const flower = (y,x,r=radius) => spherePoint(sign*(middle+y),center+x,r);
+        // The scalloped petals share a continuous metal outline with neighboring bands.
+        mesh.tube(sample(60,t => {
+          const angle = TAU*t;
+          const petal = .77+.23*Math.cos(6*angle);
+          return flower((high-low)*.49*petal*Math.cos(angle),step*.39*petal*Math.sin(angle));
+        }),.019,pale);
+        mesh.tube(sample(28,t => {
+          const angle = TAU*t;
+          return flower(.048*Math.cos(angle),step*.11*Math.sin(angle),radius+.012);
+        }),.014,gilded);
+        for (const side of [-1,1]) {
+          mesh.tube(sample(22,t => flower((high-low)*(t-.5),
+            step*side*(.39+.115*Math.sin(Math.PI*t)))),.018,silver);
+          mesh.tube(sample(22,t => flower((high-low)*(.50*t-.26)*side,
+            step*(.36-.63*t)*side)),.014,gilded);
+        }
+        mesh.ball(flower(0,0,radius+.012),.035,pale,7,5);
+      }
+    }
+    for (let j=0;j<8;j++) {
+      const angle = TAU*j/8;
+      mesh.tube(sample(22,t => spherePoint(sign*(1.32+.235*t),angle+.22*Math.sin(Math.PI*t))),.017,gilded);
+    }
+    mesh.ball([0,sign*2.06,0],.063,pale);
+  }
+  // Lid hinge and catch are separate from the three opposed gimbal pivots.
+  exterior.tube([[-.23,0,-2.055],[.23,0,-2.055]],.085,gilded,14);
+  lid.tube([[-.095,0,-2.055],[.095,0,-2.055]],.102,pale,14);
+  lid.ball([0,.055,2.055],.098,pale);
+  exterior.ball([0,-.080,2.046],.074,gilded);
+
+  const ring = (mesh,r,w,color) => {
+    const lower = r-w/2, upper = r+w/2;
+    mesh.lathe([[lower,-.040],[lower+.018,-.070],[upper-.023,-.070],[upper,-.045],
+      [upper,.045],[upper-.023,.070],[lower+.018,.070],[lower,.045],[lower,-.040]],color);
+    for (const side of [-1,1]) {
+      mesh.tube(sample(96,t => [(r-w*.26)*Math.cos(TAU*t),side*.072,(r-w*.26)*Math.sin(TAU*t)]),
+        .012,pale,7);
+    }
+  };
+  ring(outer,1.72,.18,gilded);
+  ring(inner,1.31,.16,innerSilver);
+
+  function pins(parent,child,parentAxis,childAxis,start,end) {
+    for (const sign of [-1,1]) {
+      parent.tube([scale(parentAxis,sign*(end-.066)),scale(parentAxis,sign*(end+.043))],.091,pinGold,12);
+      parent.ball(scale(parentAxis,sign*end),.091,pinGold);
+      child.tube([scale(childAxis,sign*(start-.026)),scale(childAxis,sign*end)],.050,silver,12);
+      child.ball(scale(childAxis,sign*start),.074,pinGold);
+    }
+  }
+  pins(exterior,outer,X,X,1.73,2.055);
+  pins(outer,inner,Z,X,1.32,1.73);
+  pins(inner,bowl,Z,Z,.97,1.32);
+
+  // Follow the outside of the bowl up to the rim and the interior back to its floor.
+  // The closed profile gives the vessel both an interior cavity and real wall thickness.
+  const cup = [
+    [0,-.80],[.23,-.80],[.36,-.772],[.50,-.715],[.63,-.632],[.75,-.520],
+    [.84,-.390],[.91,-.238],[.957,-.080],[.974,.012],[.963,.048],
+    [.917,.048],[.900,.014],[.896,-.074],[.850,-.230],[.780,-.371],
+    [.695,-.485],[.581,-.590],[.456,-.665],[.326,-.719],[.210,-.740],[0,-.740]
+  ];
+  bowl.lathe(cup,bronze,112);
+  bowl.tube(sample(112,t => [.943*Math.cos(TAU*t),.044,.943*Math.sin(TAU*t)]),.028,pale,10);
+  bowl.tube(sample(112,t => [.864*Math.cos(TAU*t),-.339,.864*Math.sin(TAU*t)]),.012,gilded,8);
+
+  return Object.fromEntries(Object.entries({bottom:exterior,top:lid,outer,inner,bowl})
+    .map(([key,mesh]) => [key,mesh.upload(gl)]));
+}
+
+class Mesh {
+  data = [];
+
+  quad(a,b,c,d,color) {
+    for (const [p,n] of [a,b,c,a,c,d]) this.data.push(...p,...n,...color);
+  }
+
+  tube(points,r,color,sides=7) {
+    const last = points.length-1;
+    const closed = last > 2 && length(sub(points[0],points[last])) < 1e-8;
+    let u;
+    const rings = points.map((p,i) => {
+      const before = points[i === 0 && closed ? last-1 : Math.max(0,i-1)];
+      const after = points[i === last && closed ? 1 : Math.min(last,i+1)];
+      const tangent = unit(sub(after,before));
+      if (!u) u = unit(cross(tangent,Math.abs(tangent[1]) > .90 ? X : UP));
+      u = unit(sub(u,scale(tangent,dot(u,tangent))));
+      const v = cross(tangent,u);
+      return Array.from({length:sides},(_,j) => {
+        const angle = TAU*j/sides;
+        const n = add(scale(u,Math.cos(angle)),scale(v,Math.sin(angle)));
+        return [add(p,scale(n,r)),n];
+      });
+    });
+    if (closed) rings[last] = rings[0];
+    for (let i=0;i<last;i++) {
+      for (let j=0;j<sides;j++) {
+        const next = (j+1)%sides;
+        this.quad(rings[i][j],rings[i][next],rings[i+1][next],rings[i+1][j],color);
+      }
+    }
+  }
+
+  lathe(profile,color,sides=96,center=ORIGIN) {
+    const last = profile.length-1;
+    const closed = length(sub(profile[0],profile[last])) < 1e-8;
+    const rings = profile.map(([r,y],i) => {
+      const before = profile[i === 0 && closed ? last-1 : Math.max(0,i-1)];
+      const after = profile[i === last && closed ? 1 : Math.min(last,i+1)];
+      const [dr,dy] = unit(sub(after,before));
+      return Array.from({length:sides},(_,j) => {
+        const angle = TAU*j/sides;
+        const x = Math.cos(angle), z = Math.sin(angle);
+        return [add(center,[r*x,y,r*z]),[dy*x,-dr,dy*z]];
+      });
+    });
+    for (let i=0;i<last;i++) {
+      for (let j=0;j<sides;j++) {
+        const next = (j+1)%sides;
+        this.quad(rings[i][j],rings[i+1][j],rings[i+1][next],rings[i][next],color);
+      }
+    }
+  }
+
+  ball(center,r,color,sides=12,rows=9) {
+    const profile = Array.from({length:rows+1},(_,i) => {
+      const angle = Math.PI*(i/rows-.5);
+      return [r*Math.cos(angle),r*Math.sin(angle)];
+    });
+    this.lathe(profile,color,sides,center);
+  }
+
+  upload(gl) {
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.data),gl.STATIC_DRAW);
+    return {buffer,count:this.data.length/9};
+  }
+}
+
+if (!gl) {
+  fail.hidden = false;
+  fail.textContent = '浏览器未能启动 WebGL。请使用启用了图形加速的浏览器打开此文件。';
+} else {
+  start();
+}
+</script>
+</body>
+</html>
